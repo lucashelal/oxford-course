@@ -24,14 +24,25 @@ hist(survey$bmi,
 
 The chart below illustrates the same idea: it redraws a histogram-shaped distribution with a different number of bins, the same way `hist()` would if you changed the `breaks` argument.
 
-::: {.plot-box}
-<div class="bins">
-  <button data-bins="5">5 bins</button>
-  <button class="active" data-bins="8">8 bins</button>
-  <button data-bins="12">12 bins</button>
-</div>
-<svg id="histSvg" viewBox="0 0 560 240" style="width:100%; height:auto;"></svg>
-:::
+If you use the command `breaks`, you can add or remove bins of your histogram:
+
+```{r}
+#| eval: TRUE
+hist(survey$bmi,
+     breaks = 20,
+     main = "Distribution of BMI",
+     xlab = "BMI (kg/m²)",
+     col = "#001D41")
+```
+
+```{r}
+#| eval: TRUE
+hist(survey$bmi,
+     breaks = 3,
+     main = "Distribution of BMI",
+     xlab = "BMI (kg/m²)",
+     col = "#001D41")
+```
 
 ::: {.callout-tip}
 ## Reading a histogram
@@ -62,8 +73,6 @@ barplot(diet_counts,
 ## Saving your plot
 
 Every plot you make in RStudio or Posit Cloud appears in the **Plots** pane.
-
-![The Plots pane after running the barplot code above. Circled in red: the "Export" button, which saves the current plot as a PNG or PDF straight into your `output/` folder.](figures/07-plots-pane-export.png){#fig-plots-export}
 
 ::: {.callout-tip}
 ## Which plot do I use?

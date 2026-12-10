@@ -289,23 +289,100 @@ ul.task-list li input[type="checkbox"] {
 <script>
 document.addEventListener("DOMContentLoaded", function () {
 
-  /* ---- collapsible folder tree ---- */
+  /* ==========================================================
+     Repair malformed image paths
+     Example:
+       "figures/image.png" → figures/image.png
+     ========================================================== */
+
+  function cleanResourcePath(value) {
+    if (!value) return value;
+
+    return value
+      .trim()
+      .replace(/^["'\u201C\u201D\u2018\u2019]+/, "")
+      .replace(/["'\u201C\u201D\u2018\u2019]+$/, "");
+  }
+
+  document.querySelectorAll("img[src]").forEach(function (img) {
+    var originalSrc = img.getAttribute("src");
+    var correctedSrc = cleanResourcePath(originalSrc);
+
+    if (correctedSrc && correctedSrc !== originalSrc) {
+      img.setAttribute("src", correctedSrc);
+    }
+  });
+
+  document.querySelectorAll("source[src]").forEach(function (source) {
+    var originalSrc = source.getAttribute("src");
+    var correctedSrc = cleanResourcePath(originalSrc);
+
+    if (correctedSrc && correctedSrc !== originalSrc) {
+      source.setAttribute("src", correctedSrc);
+    }
+  });
+
+  document.querySelectorAll("img[srcset], source[srcset]").forEach(function (element) {
+    var originalSrcset = element.getAttribute("srcset");
+
+    if (!originalSrcset) return;
+
+    var correctedSrcset = originalSrcset
+      .split(",")
+      .map(function (candidate) {
+        var parts = candidate.trim().split(/\s+/);
+        var path = cleanResourcePath(parts.shift());
+
+        return [path].concat(parts).join(" ");
+      })
+      .join(", ");
+
+    if (correctedSrcset !== originalSrcset) {
+      element.setAttribute("srcset", correctedSrcset);
+    }
+  });
+
+
+  /* ==========================================================
+     Collapsible folder tree
+     ========================================================== */
+
   document.querySelectorAll(".tree-box .node.folder").forEach(function (node) {
     node.addEventListener("click", function () {
-      node.parentElement.classList.toggle("closed");
+      if (node.parentElement) {
+        node.parentElement.classList.toggle("closed");
+      }
     });
   });
 
-  /* ---- safe arithmetic calculator ---- */
+
+  /* ==========================================================
+     Safe arithmetic calculator
+     ========================================================== */
+
   function safeEval(expr) {
     var allowed = /^[0-9+\-*/^().\s,a-z]*$/i;
-    if (!allowed.test(expr)) throw new Error("bad characters");
-    var cleaned = expr.replace(/(sqrt|abs|round|floor|ceiling|log|exp)/gi, function (m) {
-      return "__" + m.toLowerCase() + "__";
-    });
-    if (/[a-z]/i.test(cleaned.replace(/__(sqrt|abs|round|floor|ceiling|log|exp)__/gi, ""))) {
+
+    if (!allowed.test(expr)) {
+      throw new Error("bad characters");
+    }
+
+    var cleaned = expr.replace(
+      /(sqrt|abs|round|floor|ceiling|log|exp)/gi,
+      function (match) {
+        return "__" + match.toLowerCase() + "__";
+      }
+    );
+
+    var remainingText = cleaned.replace(
+      /__(sqrt|abs|round|floor|ceiling|log|exp)__/gi,
+      ""
+    );
+
+    if (/[a-z]/i.test(remainingText)) {
       throw new Error("unknown symbol");
     }
+
     var js = cleaned
       .replace(/__sqrt__/g, "Math.sqrt")
       .replace(/__abs__/g, "Math.abs")
@@ -313,136 +390,368 @@ document.addEventListener("DOMContentLoaded", function () {
       .replace(/__ceiling__/g, "Math.ceil")
       .replace(/__log__/g, "Math.log")
       .replace(/__exp__/g, "Math.exp")
-      .replace(/__round__\(([^,]+),\s*([^)]+)\)/g, "roundTo($1,$2)")
-      .replace(/__round__\(([^)]+)\)/g, "Math.round($1)")
+      .replace(
+        /__round__\(([^,]+),\s*([^)]+)\)/g,
+        "roundTo($1,$2)"
+      )
+      .replace(
+        /__round__\(([^)]+)\)/g,
+        "Math.round($1)"
+      )
       .replace(/\^/g, "**");
-    var roundTo = function (x, n) { return Math.round(x * Math.pow(10, n)) / Math.pow(10, n); };
-    var fn = new Function("roundTo", "return (" + js + ");");
+
+    var roundTo = function (x, n) {
+      return Math.round(x * Math.pow(10, n)) / Math.pow(10, n);
+    };
+
+    var fn = new Function(
+      "roundTo",
+      "return (" + js + ");"
+    );
+
     var result = fn(roundTo);
-    if (typeof result !== "number" || !isFinite(result)) throw new Error("not a number");
+
+    if (typeof result !== "number" || !Number.isFinite(result)) {
+      throw new Error("not a number");
+    }
+
     return Math.round(result * 1e6) / 1e6;
   }
 
   var calcInput = document.getElementById("calcInput");
   var calcOut = document.getElementById("calcOut");
   var calcRun = document.getElementById("calcRun");
-  if (calcInput) {
+
+  if (calcInput && calcOut && calcRun) {
     function runCalc() {
       var expr = calcInput.value.trim();
+
       if (!expr) return;
-      var l1 = document.createElement("div");
-      l1.innerHTML = '<span class="prompt">&gt;</span> ' + expr.replace(/</g, "&lt;");
-      var l2 = document.createElement("div");
+
+      var line1 = document.createElement("div");
+      var prompt = document.createElement("span");
+
+      prompt.className = "prompt";
+      prompt.textContent = ">";
+
+      line1.appendChild(prompt);
+      line1.appendChild(document.createTextNode(" " + expr));
+
+      var line2 = document.createElement("div");
+
       try {
-        var r = safeEval(expr);
-        l2.innerHTML = '<span class="ans">[1] ' + r + "</span>";
-      } catch (e) {
-        l2.innerHTML = '<span class="err">Error: could not evaluate that expression</span>';
+        var result = safeEval(expr);
+        var answer = document.createElement("span");
+
+        answer.className = "ans";
+        answer.textContent = "[1] " + result;
+
+        line2.appendChild(answer);
+      } catch (error) {
+        var errorMessage = document.createElement("span");
+
+        errorMessage.className = "err";
+        errorMessage.textContent =
+          "Error: could not evaluate that expression";
+
+        line2.appendChild(errorMessage);
       }
-      calcOut.innerHTML = "";
-      calcOut.appendChild(l1);
-      calcOut.appendChild(l2);
+
+      calcOut.replaceChildren(line1, line2);
     }
+
     calcRun.addEventListener("click", runCalc);
-    calcInput.addEventListener("keydown", function (e) { if (e.key === "Enter") runCalc(); });
-    document.querySelectorAll(".calc-box .example").forEach(function (ex) {
-      ex.addEventListener("click", function () {
-        calcInput.value = ex.getAttribute("data-expr");
+
+    calcInput.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        runCalc();
+      }
+    });
+
+    document.querySelectorAll(".calc-box .example").forEach(function (example) {
+      example.addEventListener("click", function () {
+        var expression = example.getAttribute("data-expr");
+
+        if (!expression) return;
+
+        calcInput.value = expression;
         runCalc();
       });
     });
   }
 
-  /* ---- function finder ---- */
+
+  /* ==========================================================
+     Function finder
+     ========================================================== */
+
   var matcherData = {
-    avg:   { label: "mean()",    code: "mean(ages)\n[1] 32.71" },
-    rows:  { label: "head()",    code: "head(my_data)\n# shows the first 6 rows" },
-    count: { label: "length()",  code: "length(ages)\n[1] 7" },
-    shape: { label: "str()",     code: "str(ages)\n num [1:7] 21 34 19 45 30 28 52" },
-    range: { label: "min() / max()", code: "min(ages); max(ages)\n[1] 19\n[1] 52" }
+    avg: {
+      label: "mean()",
+      code: "mean(ages)\n[1] 32.71"
+    },
+    rows: {
+      label: "head()",
+      code: "head(my_data)\n# shows the first 6 rows"
+    },
+    count: {
+      label: "length()",
+      code: "length(ages)\n[1] 7"
+    },
+    shape: {
+      label: "str()",
+      code: "str(ages)\n num [1:7] 21 34 19 45 30 28 52"
+    },
+    range: {
+      label: "min() / max()",
+      code: "min(ages); max(ages)\n[1] 19\n[1] 52"
+    }
   };
+
   var matcherSelect = document.getElementById("matcherSelect");
-  if (matcherSelect) {
-    var out = document.getElementById("matcherOut");
+  var matcherOut = document.getElementById("matcherOut");
+
+  if (matcherSelect && matcherOut) {
     matcherSelect.addEventListener("change", function () {
-      var v = matcherSelect.value;
-      if (!v) { out.classList.remove("show"); return; }
-      out.textContent = matcherData[v].label + "\n\n" + matcherData[v].code;
-      out.classList.add("show");
+      var selectedValue = matcherSelect.value;
+
+      if (!selectedValue || !matcherData[selectedValue]) {
+        matcherOut.classList.remove("show");
+        matcherOut.textContent = "";
+        return;
+      }
+
+      matcherOut.textContent =
+        matcherData[selectedValue].label +
+        "\n\n" +
+        matcherData[selectedValue].code;
+
+      matcherOut.classList.add("show");
     });
   }
 
-  /* ---- quizzes ---- */
+
+  /* ==========================================================
+     Quizzes
+     ========================================================== */
+
   document.querySelectorAll(".quiz-box").forEach(function (quiz) {
-    var opts = quiz.querySelectorAll(".opt");
-    var fb = quiz.querySelector(".fb");
-    opts.forEach(function (opt) {
-      opt.addEventListener("click", function () {
-        opts.forEach(function (o) { o.classList.remove("correct", "wrong"); });
-        var correct = opt.getAttribute("data-correct") === "true";
-        opt.classList.add(correct ? "correct" : "wrong");
-        if (!correct) {
-          opts.forEach(function (o) { if (o.getAttribute("data-correct") === "true") o.classList.add("correct"); });
+    var options = quiz.querySelectorAll(".opt");
+    var feedback = quiz.querySelector(".fb");
+
+    options.forEach(function (option) {
+      option.addEventListener("click", function () {
+        options.forEach(function (item) {
+          item.classList.remove("correct", "wrong");
+        });
+
+        var isCorrect =
+          option.getAttribute("data-correct") === "true";
+
+        option.classList.add(
+          isCorrect ? "correct" : "wrong"
+        );
+
+        if (!isCorrect) {
+          options.forEach(function (item) {
+            if (item.getAttribute("data-correct") === "true") {
+              item.classList.add("correct");
+            }
+          });
         }
-        fb.textContent = correct ? "Correct." : "Not quite — the right answer is highlighted above.";
-        fb.classList.add("show");
+
+        if (feedback) {
+          feedback.textContent = isCorrect
+            ? "Correct."
+            : "Not quite — the right answer is highlighted above.";
+
+          feedback.classList.add("show");
+        }
       });
     });
   });
 
-  /* ---- histogram bin demo ---- */
-  var svg = document.getElementById("histSvg");
-  if (svg) {
-    function makeBins(n) {
-      var arr = [];
-      for (var i = 0; i < n; i++) {
-        var x = (i / (n - 1)) * 2 - 1;
-        var h = Math.max(6, Math.round(100 * Math.exp(-x * x * 2) + 10 * Math.sin(i * 1.7)));
-        arr.push(h);
+
+  /* ==========================================================
+     Histogram bin demonstration
+     ========================================================== */
+
+  var histogramSvg = document.getElementById("histSvg");
+
+  if (histogramSvg) {
+    function makeBins(numberOfBins) {
+      var values = [];
+
+      if (numberOfBins <= 1) {
+        return [100];
       }
-      return arr;
+
+      for (var index = 0; index < numberOfBins; index++) {
+        var x =
+          (index / (numberOfBins - 1)) * 2 - 1;
+
+        var height = Math.max(
+          6,
+          Math.round(
+            100 * Math.exp(-x * x * 2) +
+            10 * Math.sin(index * 1.7)
+          )
+        );
+
+        values.push(height);
+      }
+
+      return values;
     }
-    function drawHist(n) {
-      var heights = makeBins(n);
-      var W = 560, H = 240, padB = 28, padT = 8, padX = 16, gap = 5;
-      var max = Math.max.apply(null, heights);
-      var barW = (W - padX * 2 - gap * (n - 1)) / n;
-      var bars = "";
-      heights.forEach(function (h, i) {
-        var barH = (h / max) * (H - padT - padB);
-        var x = padX + i * (barW + gap);
-        var y = H - padB - barH;
-        bars += '<rect x="' + x + '" y="' + y + '" width="' + barW + '" height="' + barH +
-          '" fill="#001D41"></rect>';
+
+    function drawHistogram(numberOfBins) {
+      var heights = makeBins(numberOfBins);
+
+      var width = 560;
+      var height = 240;
+      var bottomPadding = 28;
+      var topPadding = 8;
+      var horizontalPadding = 16;
+      var gap = 5;
+
+      var maximum = Math.max.apply(null, heights);
+
+      var barWidth =
+        (
+          width -
+          horizontalPadding * 2 -
+          gap * (numberOfBins - 1)
+        ) / numberOfBins;
+
+      var svgNamespace =
+        "http://www.w3.org/2000/svg";
+
+      histogramSvg.replaceChildren();
+
+      var axis = document.createElementNS(
+        svgNamespace,
+        "line"
+      );
+
+      axis.setAttribute("x1", horizontalPadding);
+      axis.setAttribute("y1", height - bottomPadding);
+      axis.setAttribute("x2", width - horizontalPadding);
+      axis.setAttribute("y2", height - bottomPadding);
+      axis.setAttribute("stroke", "#cccccc");
+      axis.setAttribute("stroke-width", "1");
+
+      histogramSvg.appendChild(axis);
+
+      heights.forEach(function (currentHeight, index) {
+        var renderedHeight =
+          (currentHeight / maximum) *
+          (height - topPadding - bottomPadding);
+
+        var x =
+          horizontalPadding +
+          index * (barWidth + gap);
+
+        var y =
+          height -
+          bottomPadding -
+          renderedHeight;
+
+        var rectangle = document.createElementNS(
+          svgNamespace,
+          "rect"
+        );
+
+        rectangle.setAttribute("x", x);
+        rectangle.setAttribute("y", y);
+        rectangle.setAttribute("width", barWidth);
+        rectangle.setAttribute("height", renderedHeight);
+        rectangle.setAttribute("fill", "#001D41");
+
+        histogramSvg.appendChild(rectangle);
       });
-      svg.innerHTML = '<line x1="' + padX + '" y1="' + (H - padB) + '" x2="' + (W - padX) + '" y2="' + (H - padB) +
-        '" stroke="#ccc" stroke-width="1"/>' + bars;
     }
-    drawHist(8);
-    document.querySelectorAll(".plot-box .bins button").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        document.querySelectorAll(".plot-box .bins button").forEach(function (b) { b.classList.remove("active"); });
-        btn.classList.add("active");
-        drawHist(parseInt(btn.getAttribute("data-bins"), 10));
+
+    drawHistogram(8);
+
+    document
+      .querySelectorAll(".plot-box .bins button")
+      .forEach(function (button) {
+        button.addEventListener("click", function () {
+          document
+            .querySelectorAll(".plot-box .bins button")
+            .forEach(function (item) {
+              item.classList.remove("active");
+            });
+
+          button.classList.add("active");
+
+          var numberOfBins = parseInt(
+            button.getAttribute("data-bins"),
+            10
+          );
+
+          if (Number.isFinite(numberOfBins) && numberOfBins > 0) {
+            drawHistogram(numberOfBins);
+          }
+        });
       });
-    });
   }
 
-  /* ---- sidebar authorship footer ---- */
-  (function () {
+
+  /* ==========================================================
+     Sidebar authorship footer
+     ========================================================== */
+
+  (function addSidebarAuthors() {
     var sidebar = document.getElementById("quarto-sidebar");
+
     if (!sidebar) return;
+
+    /*
+     Prevent duplicate insertion if Quarto restores or redraws
+     part of the page navigation.
+    */
+    if (sidebar.querySelector(".sidebar-authors")) return;
+
     var footer = document.createElement("div");
     footer.className = "sidebar-authors";
-    footer.innerHTML =
-      '<div class="sidebar-authors-names">' +
-        '<span>Profa. Carolina Abreu de Carvalho, PhD</span>' +
-        '<span>Lucas Helal, MMSc, PhD</span>' +
-      '</div>' +
-      '<div class="sidebar-authors-affil">' +
-        'Programa de P\u00f3s-Gradua\u00e7\u00e3o em Sa\u00fade Coletiva<br>' +
-        'Universidade Federal do Maranh\u00e3o' +
-      '</div>';
+
+    var names = document.createElement("div");
+    names.className = "sidebar-authors-names";
+
+    var authorOne = document.createElement("span");
+    authorOne.textContent =
+      "Profa. Carolina Abreu de Carvalho, PhD";
+
+    var authorTwo = document.createElement("span");
+    authorTwo.textContent =
+      "Lucas Helal, MMSc, PhD";
+
+    names.appendChild(authorOne);
+    names.appendChild(authorTwo);
+
+    var affiliation = document.createElement("div");
+    affiliation.className = "sidebar-authors-affil";
+
+    affiliation.appendChild(
+      document.createTextNode(
+        "Programa de Pós-Graduação em Saúde Coletiva"
+      )
+    );
+
+    affiliation.appendChild(
+      document.createElement("br")
+    );
+
+    affiliation.appendChild(
+      document.createTextNode(
+        "Universidade Federal do Maranhão"
+      )
+    );
+
+    footer.appendChild(names);
+    footer.appendChild(affiliation);
     sidebar.appendChild(footer);
   })();
 

@@ -1,6 +1,6 @@
 # Getting Started with Posit Cloud {#sec-posit-cloud}
 
-Everything in Chapters 1–7 works identically here — Posit Cloud is the same RStudio, running in your browser instead of on your own machine. This entire course is taught in Posit Cloud, so this chapter is a complete, standalone walkthrough: account creation, the interface, uploading files, rendering the documents you'll build later in the course, and the handful of places where the cloud version behaves a little differently.
+Everything in Chapters 1–7 works identically here — Posit Cloud is the same RStudio, running in your browser instead of on your own machine. This entire course is taught in Posit Cloud, so this chapter is a complete, standalone walkthrough: account creation, the interface, uploading files, rendering the documents you'll build laterqu, and the handful of places where the cloud version behaves a little differently.
 
 ::: {.callout-note}
 ## Why a browser and not an install

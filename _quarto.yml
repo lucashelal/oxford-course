@@ -1,14 +1,19 @@
 project:
   type: book
   output-dir: docs
+  resources:
+    - figures/**
+    - data/**
 
 book:
   title: "First Steps in R"
   subtitle: "A practical guide to R, RStudio, and Posit Cloud"
   author: ""
   date: today
+
   search: true
   page-navigation: true
+
   chapters:
     - index.qmd
     - 01-what-is-r.qmd
@@ -19,6 +24,7 @@ book:
     - 06-functions.qmd
     - 07-plot.qmd
     - 08-posit-cloud.qmd
+
   sidebar:
     style: docked
     background: dark
@@ -35,5 +41,5 @@ format:
     toc: true
     toc-depth: 3
     number-sections: true
-    include-after-body: after-body.html
     linkcolor: "#C7254E"
+    include-after-body: after-body.html
